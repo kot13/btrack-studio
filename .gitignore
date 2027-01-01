@@ -1,0 +1,6 @@
+/target/
+.DS_Store
+/.models/
+/.venv/
+__pycache__/
+/.tools/

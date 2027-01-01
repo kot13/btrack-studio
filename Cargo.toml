@@ -1,0 +1,53 @@
+[package]
+name = "btrack-studio"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+btrack-stems = { path = "crates/stems" }
+anyhow = "1"
+cpal = "0.18.2"
+dirs = "6"
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["font-kit","wayland","x11","runtime_shaders"] }
+hound = "3.5"
+rustfft = "6.4"
+symphonia = { version = "0.5.5", default-features = false, features = ["mp3","pcm","wav"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3.27"
+url = "2"
+unicode-segmentation = "1"
+
+[profile.dev]
+debug = 0
+
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSString","NSObject","NSData","NSGeometry","NSFileManager","NSURL","NSError","std"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSMenu","NSMenuItem","NSStatusBar","NSStatusItem","NSStatusBarButton","NSControl","NSButton","NSView","NSResponder","NSImage","objc2-core-foundation"] }
+
+[workspace]
+members = ["crates/stems", "tools/spleeter-onnx"]
+default-members = ["."]
+resolver = "3"
+
+[profile.dev.package.btrack-stems]
+opt-level = 3
+
+[profile.dev.package.realfft]
+opt-level = 3
+
+[profile.dev.package.rustfft]
+opt-level = 3
+
+[profile.dev.package.spleeter-onnx]
+opt-level = 2
+
+[profile.dev.package.btrack-studio]
+opt-level = 3
+
+[dev-dependencies]
+gpui = { version = "=0.3.0", features = ["test-support"] }
