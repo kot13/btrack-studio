@@ -261,7 +261,11 @@ fn engine_paths() -> Result<(PathBuf, PathBuf)> {
             contents.join("Resources/4stems.onnx"),
         )
     } else {
+        // Avoid embedding the builder's absolute project path in release binaries.
+        #[cfg(debug_assertions)]
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join(".models");
+        #[cfg(not(debug_assertions))]
+        let root = std::env::current_dir()?.join(".models");
         let lib = if cfg!(target_os = "macos") {
             "libonnxruntime.1.24.2.dylib"
         } else if cfg!(windows) {

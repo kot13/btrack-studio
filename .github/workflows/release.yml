@@ -1,0 +1,39 @@
+name: Release macOS DMG
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref_type == 'tag'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Check release version and build environment
+        run: |
+          [[ "$(uname -m)" == arm64 ]]
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -s "docs/releases/$GITHUB_REF_NAME.md"
+          rustup show active-toolchain
+          id=$(scripts/cargo.sh pkgid --locked -p btrack-studio)
+          [[ "v${id##*@}" == "$GITHUB_REF_NAME" ]]
+      - name: Run workspace and UI tests
+        run: scripts/cargo.sh test --locked --workspace
+      - name: Build and verify disk image
+        run: scripts/mac-dmg.sh "$GITHUB_REF_NAME"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish-dmg.sh "$GITHUB_REF_NAME"
