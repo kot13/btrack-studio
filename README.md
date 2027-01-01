@@ -69,6 +69,8 @@ git push origin vX.Y.Z
 
 [GitHub Actions](.github/workflows/release.yml) проверяет совпадение версии с тегом, выполняет тесты, собирает и проверяет DMG на macOS, затем публикует GitHub Release с образом и файлом SHA-256. Для проверки скачайте оба файла в одну папку и выполните в ней `shasum -a 256 -c BTrack-Studio-X.Y.Z-macos-arm64.dmg.sha256`.
 
+Для проверки сборки без публикации запустите **Release macOS DMG** вручную в GitHub Actions, выбрав ветку `main`. Публикация выполняется только при запуске на теге.
+
 Если автоматический выпуск не состоялся, можно опубликовать сборку с Mac через GitHub CLI. В чистой рабочей копии соответствующего тега выполните `scripts/cargo.sh test --locked --workspace`, `scripts/mac-dmg.sh vX.Y.Z`, затем `scripts/publish-dmg.sh vX.Y.Z`. Понадобится доступ на запись в `kot13/btrack-studio`.
 
 ### Сборка из исходников

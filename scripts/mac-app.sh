@@ -7,8 +7,7 @@ case "${1:-}" in
     --release) profile=release ;;
     *) echo "Usage: scripts/mac-app.sh [--release]" >&2; exit 2 ;;
 esac
-version=$(scripts/cargo.sh pkgid --locked -p btrack-studio)
-version=${version##*@}
+version=$(scripts/version.sh)
 sh scripts/setup-model.sh
 if [ "$profile" = release ]; then
     export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/build"

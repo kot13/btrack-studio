@@ -4,8 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=kot13/btrack-studio
-id=$(scripts/cargo.sh pkgid --locked -p btrack-studio)
-version=${id##*@}
+version=$(scripts/version.sh)
 tag="v$version"
 [[ ${1:-} == "$tag" ]] || { echo "Usage: scripts/publish-dmg.sh $tag" >&2; exit 2; }
 name="BTrack-Studio-$version-macos-arm64.dmg"

@@ -14,7 +14,6 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref_type == 'tag'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -24,16 +23,23 @@ jobs:
       - name: Check release version and build environment
         run: |
           [[ "$(uname -m)" == arm64 ]]
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test -s "docs/releases/$GITHUB_REF_NAME.md"
           rustup show active-toolchain
-          id=$(scripts/cargo.sh pkgid --locked -p btrack-studio)
-          [[ "v${id##*@}" == "$GITHUB_REF_NAME" ]]
+          tag="v$(scripts/version.sh)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ "$tag" != "$GITHUB_REF_NAME" ]]; then
+              echo "::error::Expected $tag, got $GITHUB_REF_NAME"
+              exit 1
+            fi
+            test -s "docs/releases/$tag.md"
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       - name: Run workspace and UI tests
         run: scripts/cargo.sh test --locked --workspace
       - name: Build and verify disk image
-        run: scripts/mac-dmg.sh "$GITHUB_REF_NAME"
+        run: scripts/mac-dmg.sh "$RELEASE_TAG"
       - name: Publish GitHub release
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/publish-dmg.sh "$GITHUB_REF_NAME"

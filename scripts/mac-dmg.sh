@@ -2,8 +2,7 @@
 # Package a clean bundle, then validate the copy inside the compressed image.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$(scripts/cargo.sh pkgid --locked -p btrack-studio)
-version=${version##*@}
+version=$(scripts/version.sh)
 if [[ -n ${1:-} && $1 != "v$version" ]]; then
     echo "Expected tag v$version, got $1" >&2
     exit 1
