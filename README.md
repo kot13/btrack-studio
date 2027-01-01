@@ -59,17 +59,17 @@ open "target/BTrack Studio.app"
 
 ### Публикация версии
 
-Обновите версию приложения в `Cargo.toml`, синхронизируйте `Cargo.lock` и добавьте описание в `docs/releases/vX.Y.Z.md`. Замените X.Y.Z номером выпуска. Для публикации нужен GitHub CLI с доступом на запись в `kot13/btrack-studio`.
+Обновите версию приложения в `Cargo.toml`, синхронизируйте `Cargo.lock` и добавьте описание в `docs/releases/vX.Y.Z.md`. Закоммитьте эти изменения. Замените X.Y.Z номером выпуска и отправьте ветку и тег.
 
 ```sh
-scripts/cargo.sh test --locked --workspace
-scripts/mac-dmg.sh vX.Y.Z
-scripts/publish-dmg.sh vX.Y.Z
+git push origin main
+git tag -a vX.Y.Z -m "BTrack Studio X.Y.Z"
+git push origin vX.Y.Z
 ```
 
-Скрипт загружает DMG и файл SHA-256 в GitHub Releases. Тег создаётся на текущем коммите удалённой ветки `main`, локальные исходники остаются на компьютере. Для проверки скачайте оба файла в одну папку и выполните в ней `shasum -a 256 -c BTrack-Studio-X.Y.Z-macos-arm64.dmg.sha256`.
+[GitHub Actions](.github/workflows/release.yml) проверяет совпадение версии с тегом, выполняет тесты, собирает и проверяет DMG на macOS, затем публикует GitHub Release с образом и файлом SHA-256. Для проверки скачайте оба файла в одну папку и выполните в ней `shasum -a 256 -c BTrack-Studio-X.Y.Z-macos-arm64.dmg.sha256`.
 
-В проекте также подготовлен [сценарий GitHub Actions](.github/workflows/release.yml) для варианта с хранением исходников на GitHub. Он запускается по тегу версии и требует наличия кода и сценария в удалённом репозитории. Для выпуска 0.1.0 используется локальная сборка.
+Если автоматический выпуск не состоялся, можно опубликовать сборку с Mac через GitHub CLI. В чистой рабочей копии соответствующего тега выполните `scripts/cargo.sh test --locked --workspace`, `scripts/mac-dmg.sh vX.Y.Z`, затем `scripts/publish-dmg.sh vX.Y.Z`. Понадобится доступ на запись в `kot13/btrack-studio`.
 
 ### Сборка из исходников
 
