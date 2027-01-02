@@ -718,23 +718,27 @@ dependencies = [
 
 [[package]]
 name = "btrack-studio"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "btrack-stems",
  "cpal",
+ "crc32fast",
  "dirs",
  "gpui",
  "gpui_platform",
  "hound",
+ "libc",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "rustfft",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "symphonia",
  "tempfile",
+ "tiny-keccak",
  "unicode-segmentation",
  "url",
 ]

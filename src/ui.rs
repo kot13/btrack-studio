@@ -1,4 +1,7 @@
+mod device;
 mod dialog;
+mod upload;
+pub(crate) use device::DevicePanel;
 mod drag;
 mod library;
 use super::*;
@@ -202,7 +205,7 @@ impl Studio {
                 .position(|v| *v == self.lib.selected)
         }
     }
-    fn header(&self, cx: &Context<Self>) -> Div {
+    fn header(&self, compact: bool, cx: &Context<Self>) -> Div {
         let mut modes = row().gap_1().bg(rgb(0xe4e7ec)).rounded_lg().p_1();
         for (n, m) in [
             ("Дорожки", Mode::Tracks),
@@ -240,10 +243,11 @@ impl Studio {
             .border_b_1()
             .border_color(rgb(LINE))
             .px_5()
-            .child(brand)
+            .when(!compact, |bar| bar.child(brand))
             .child(space())
             .child(modes)
             .child(space())
+            .child(self.device_button(cx))
             .child(
                 button(cx, "import", "+  Импорт", false, |s, cx| {
                     s.prompt(FileAction::Import, cx)
@@ -271,6 +275,7 @@ impl Studio {
                 ))
                 .when(self.audio.is_none() || self.working, |e| e.opacity(0.45)),
             )
+            .child(self.upload_button(cx))
     }
     fn sidebar(&self, cx: &Context<Self>) -> Div {
         let mut songs = col()
@@ -1444,6 +1449,19 @@ impl Render for Studio {
             .text_color(rgb(TEXT))
             .text_size(px(13.))
             .track_focus(&self.focus)
+            .on_action(|_: &AboutStudio, window, cx| {
+                let _ = window.prompt(
+                    gpui::PromptLevel::Info,
+                    "BTrack Studio",
+                    Some(concat!(
+                        "Версия ",
+                        env!("CARGO_PKG_VERSION"),
+                        "\nЗагрузка по USB · BT17C/1 и BT17B/1"
+                    )),
+                    &[gpui::PromptButton::ok("Готово")],
+                    cx,
+                );
+            })
             .on_action(|_: &ToggleFullscreen, window, _| window.toggle_fullscreen())
             .on_mouse_move(cx.listener(|s, e: &MouseMoveEvent, _, cx| {
                 if s.timeline_drag.is_some() {
@@ -1501,7 +1519,7 @@ impl Render for Studio {
                 }
                 cx.notify()
             }))
-            .child(self.header(cx))
+            .child(self.header(window.viewport_size().width < px(1080.), cx))
             .child(center)
             .child(self.transport(cx))
             .child(
@@ -1560,4 +1578,21 @@ fn playhead_is_hidden_outside_the_visible_range() {
     assert_eq!(handle_center(49, 50, 100, 200.), None);
     assert_eq!(handle_center(151, 50, 100, 200.), None);
     assert_eq!(handle_center(100, 50, 100, 200.), Some((100., 100.)));
+}
+
+fn progress_bar(pct: Option<usize>, elapsed: f32) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |b, _, w, _| {
+            let width = f32::from(b.size.width);
+            box_at(w, b, 0., 0., width, 6., LINE);
+            let (x, len) = match pct {
+                Some(n) => (0., width * n as f32 / 100.),
+                None => (width * 0.38 * (1. - (elapsed * 4.).cos()), width * 0.24),
+            };
+            box_at(w, b, x, 0., len, 6., HOT);
+        },
+    )
+    .h(px(6.))
+    .w_full()
 }

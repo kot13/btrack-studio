@@ -61,12 +61,14 @@ impl RenderMix {
             * 0.55
     }
     pub fn part(&self, a: &Audio, i: usize, n: usize) -> Frame {
-        let g = self.gains[i];
         match i {
-            SOURCE => a.original[n].map(|x| x * g),
+            SOURCE => self.scale_part(i, a.original[n]),
             CLICK => [self.tick(n); 2],
-            _ => [a.stems[n][2 * i] * g, a.stems[n][2 * i + 1] * g],
+            _ => self.scale_part(i, [a.stems[n][2 * i], a.stems[n][2 * i + 1]]),
         }
+    }
+    pub fn scale_part(&self, i: usize, samples: Frame) -> Frame {
+        samples.map(|x| x * self.gains[i])
     }
     pub fn sample(&self, a: &Audio, n: usize, levels: &mut [f32; 7]) -> Frame {
         let m = self.monitor;

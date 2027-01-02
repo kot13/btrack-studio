@@ -8,6 +8,7 @@ use std::cell::Cell;
 
 #[derive(Clone, Copy)]
 pub enum Command {
+    About,
     Show,
     Hide,
     Fullscreen,
@@ -28,6 +29,8 @@ define_class!(
     struct Actions;
 
     impl Actions {
+        #[unsafe(method(aboutStudio:))]
+        fn about(&self, _: &NSMenuItem) { REQUEST.set(Some(Command::About)); }
         #[unsafe(method(showStudio:))]
         fn show(&self, _: &NSMenuItem) { request_show(); }
         #[unsafe(method(hideStudio:))]
@@ -69,6 +72,7 @@ impl Tray {
                 ns_string!("Войти или выйти из полноэкранного режима"),
                 sel!(fullscreenStudio:),
             ),
+            (ns_string!("О программе"), sel!(aboutStudio:)),
             (ns_string!("Завершить BTrack Studio"), sel!(quitStudio:)),
         ] {
             if action == sel!(quitStudio:) {
@@ -96,15 +100,17 @@ impl Drop for Tray {
 
 pub fn dispatch(cx: &mut gpui::App) {
     match REQUEST.take() {
-        Some(Command::Quit) => cx.quit(),
+        Some(Command::Quit) => cx.dispatch_action(&crate::QuitStudio),
         Some(Command::Hide) => cx.hide(),
         Some(command) => {
             cx.activate(true);
             if let Some(handle) = cx.windows().first() {
-                let _ = handle.update(cx, |_, window, _| {
+                let _ = handle.update(cx, |_, window, cx| {
                     window.activate_window();
                     if matches!(command, Command::Fullscreen) {
                         window.toggle_fullscreen();
+                    } else if matches!(command, Command::About) {
+                        window.dispatch_action(Box::new(crate::AboutStudio), cx);
                     }
                 });
             }

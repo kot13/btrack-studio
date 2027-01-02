@@ -780,3 +780,104 @@ fn drag_playlist_tracks(cx: &mut gpui::TestAppContext) {
         assert_eq!(s.lib.order().iter().position(|&i| i == 1), Some(4))
     });
 }
+
+#[test]
+fn streamed_card_matches_mixer_for_every_frame() -> Result<()> {
+    for stems in [false, true] {
+        let (temp, mut song, _) = source();
+        song.frames = 44111;
+        song.stems = stems;
+        song.mix.channels[CLICK].muted = false;
+        song.mix.first = 8190;
+        song.mix.channels[0].db = -5;
+        song.mix.channels[SOURCE].db = -3;
+        let root = temp.path();
+        for (file, channels) in [("mix.wav", 2), ("stems.wav", 8)] {
+            let mut writer =
+                hound::WavWriter::create(song.path(root).join(file), media::spec(channels))?;
+            for i in 0..song.frames * channels as usize {
+                writer.write_sample((i % 1024) as i16 - 512)?;
+            }
+            writer.finalize()?;
+        }
+        let audio = Audio::load(root, &song)?;
+        let mix = RenderMix::new(song.mix, Monitor::default());
+        let lib = Library {
+            songs: vec![song.clone()],
+            ..Default::default()
+        };
+        export::card(root, root, &lib, false, &Progress::default())?;
+        let mut reader = hound::WavReader::open(root.join("BTRACK/library/0001/audio.wav"))?;
+        let mut samples = reader.samples::<i16>();
+        for n in 0..song.frames {
+            for &i in song.parts() {
+                for x in mix.part(&audio, i, n) {
+                    assert_eq!(samples.next().unwrap()?, media::pcm(x));
+                }
+            }
+            assert_eq!(samples.next().unwrap()?, media::pcm(mix.tick(n)));
+        }
+        assert!(samples.next().is_none());
+    }
+    Ok(())
+}
+
+#[cfg(debug_assertions)]
+#[gpui::test]
+fn upload_dialog_uses_song_or_active_set(cx: &mut gpui::TestAppContext) {
+    for mode in [Mode::Tracks, Mode::Mixer, Mode::Set] {
+        let (dir, first, audio) = source();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut s = Studio::new(dir.path().into(), mpsc::channel().1, window, cx);
+            s.lib.songs.push(first);
+            s.lib.playlists[0].order = vec![0, 0];
+            s.mode = mode;
+            s.audio = Some(Arc::new(audio));
+            s
+        });
+        let pos = cx.debug_bounds("upload").unwrap().center();
+        cx.simulate_click(pos, Default::default());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("close-upload").is_some());
+        assert!(cx.debug_bounds("confirm-upload").is_none());
+        view.read_with(cx, |s, _| {
+            let Some(Dialog::Upload(u)) = &s.dialog else {
+                panic!()
+            };
+            assert_eq!(u.set, mode == Mode::Set);
+            assert_eq!(u.positions, if u.set { 2 } else { 1 });
+            assert_eq!(
+                u.title,
+                if u.set {
+                    "Основной сет"
+                } else {
+                    "Песня"
+                }
+            );
+        });
+        cx.simulate_keystrokes("escape");
+        view.read_with(cx, |s, _| {
+            assert!(matches!(&s.dialog,Some(Dialog::Upload(u)) if u.closing))
+        });
+    }
+}
+
+#[gpui::test]
+fn about_shows_package_version_above_current_dialog(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let mut s = Studio::new(dir.path().into(), mpsc::channel().1, window, cx);
+        s.dialog = Some(Dialog::Device);
+        s
+    });
+    cx.dispatch_action(AboutStudio);
+    cx.run_until_parked();
+    let (title, details) = cx.pending_prompt().unwrap();
+    assert_eq!(title, "BTrack Studio");
+    assert_eq!(
+        details.lines().next(),
+        Some(concat!("Версия ", env!("CARGO_PKG_VERSION")))
+    );
+    cx.simulate_prompt_answer("Готово");
+    view.read_with(cx, |s, _| assert!(matches!(s.dialog, Some(Dialog::Device))));
+}

@@ -108,11 +108,46 @@ fn write_json(file: &Path, value: serde_json::Value) -> Result<()> {
     Ok(())
 }
 
+// Оба прохода читают одну и ту же рабочую копию блоками через BufReader.
+// Позиция клика и пиков остаётся абсолютной на всей длине песни.
+struct CardSource {
+    reader: hound::WavReader<std::io::BufReader<fs::File>>,
+    scale: f32,
+}
+
+impl CardSource {
+    fn open(root: &Path, song: &Song) -> Result<Self> {
+        let (file, scale) = if song.stems {
+            ("stems.wav", btrack_stems::PCM_SCALE)
+        } else {
+            ("mix.wav", 32768.)
+        };
+        let path = song.path(root).join(file);
+        let reader =
+            hound::WavReader::open(&path).with_context(|| format!("Файл {}", path.display()))?;
+        ensure!(
+            reader.spec() == spec(2 * song.parts().len() as u16)
+                && reader.duration() as usize == song.frames,
+            "Несовместимый WAV или длина для «{}»",
+            song.title
+        );
+        Ok(Self { reader, scale })
+    }
+
+    fn part(&mut self, mix: &RenderMix, i: usize) -> Result<[f32; 2]> {
+        let mut samples = self.reader.samples::<i16>();
+        let mut read = || -> Result<f32> {
+            Ok(samples.next().context("Рабочая копия WAV обрывается")?? as f32 / self.scale)
+        };
+        Ok(mix.scale_part(i, [read()?, read()?]))
+    }
+}
+
 fn track(
     dir: &Path,
     id: &str,
     song: &Song,
-    audio: &Audio,
+    mut audio: CardSource,
     label: &str,
     progress: &Progress,
     report: &mut Report,
@@ -155,12 +190,13 @@ fn track(
 
     for n in 0..song.frames {
         if n % 8192 == 0 {
+            progress.check()?;
             progress.advance(n, song.frames);
         }
         let mut buses = [[0f32; 2]; 5];
         for &i in song.parts() {
             let ch = song.mix.channels[i];
-            for (k, x) in mix.part(audio, i, n).into_iter().enumerate() {
+            for (k, x) in audio.part(&mix, i)?.into_iter().enumerate() {
                 if ch.muted || (ch.line == 0 && !ch.phones) {
                     isolated[i].observe(x, n, NAMES[i])?;
                     continue;
@@ -197,13 +233,15 @@ fn track(
     });
     let file = dir.join("audio.wav");
     let mut writer = WavWriter::create(&file, spec(count as u16))?;
+    audio.reader.seek(0)?;
     progress.stage(format!("{label} · Записываю WAV"));
     for n in 0..song.frames {
         if n % 8192 == 0 {
+            progress.check()?;
             progress.advance(n, song.frames);
         }
         for &i in song.parts() {
-            for x in mix.part(audio, i, n) {
+            for x in audio.part(&mix, i)? {
                 writer.write_sample(pcm(x * gains[i]))?;
             }
         }
@@ -263,12 +301,13 @@ pub fn card(
             let id = format!("{:04}", ids.len() + 1);
             let label = format!("{} из {} · {}", ids.len() + 1, total, song.title);
             progress.stage(format!("{label} · Читаю дорожки"));
-            let audio = Audio::load(root, song)?;
+            progress.check()?;
+            let audio = CardSource::open(root, song)?;
             track(
                 &library.join(&id),
                 &id,
                 song,
-                &audio,
+                audio,
                 &label,
                 progress,
                 &mut report,

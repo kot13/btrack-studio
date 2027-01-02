@@ -10,6 +10,7 @@ mod tests;
 #[cfg(all(target_os = "macos", not(test)))]
 mod tray;
 mod ui;
+mod usb;
 
 use anyhow::Result;
 use audio::{Monitor, Player, RenderMix};
@@ -54,6 +55,8 @@ enum TitleTarget {
 }
 
 enum Dialog {
+    Upload(Box<usb::upload::Upload>),
+    Device,
     SongMenu(usize, gpui::Point<gpui::Pixels>),
     PlaylistMenu(usize, gpui::Point<gpui::Pixels>),
     PickPlaylist(usize),
@@ -86,6 +89,7 @@ struct TimelineDrag {
 }
 
 struct Studio {
+    device: ui::DevicePanel,
     #[cfg(all(target_os = "macos", not(test)))]
     _tray: tray::Tray,
     timeline_drag: Option<TimelineDrag>,
@@ -133,6 +137,7 @@ impl Studio {
             .err()
             .map(|e| format!("Библиотека недоступна: {e}"));
         let mut app = Self {
+            device: ui::DevicePanel::default(),
             focus,
             mode: Mode::Tracks,
             root,
@@ -163,6 +168,13 @@ impl Studio {
             dirty: None,
             taps: vec![],
         };
+        #[cfg(not(test))]
+        {
+            let studio = cx.weak_entity();
+            window.on_window_should_close(cx, move |_, cx| {
+                studio.update(cx, |s, cx| s.can_quit(cx)).unwrap_or(true)
+            });
+        }
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor()
@@ -206,6 +218,15 @@ impl Studio {
         self.error = true
     }
     fn tick(&mut self, cx: &mut Context<Self>) {
+        if let Some(Dialog::Upload(upload)) = &self.dialog {
+            if upload.closing && upload.finished() {
+                self.dialog = None;
+            }
+            cx.notify();
+        }
+        if self.device.poll() {
+            cx.notify();
+        }
         self.scroll_during_drag(cx);
         if !self.working
             && !cx.has_active_drag()
@@ -514,7 +535,10 @@ impl Drop for Studio {
         }
     }
 }
-gpui::actions!(studio, [QuitStudio, HideStudio, ToggleFullscreen]);
+gpui::actions!(
+    studio,
+    [AboutStudio, QuitStudio, HideStudio, ToggleFullscreen]
+);
 fn local_file(value: &str) -> Option<PathBuf> {
     let url = url::Url::parse(value).ok()?;
     if url.scheme() != "file" {
@@ -552,9 +576,10 @@ fn main() {
             KeyBinding::new("cmd-h", HideStudio, None),
             KeyBinding::new("ctrl-cmd-f", ToggleFullscreen, None),
         ]);
-        cx.on_action(|_: &QuitStudio, cx| cx.quit());
         cx.on_action(|_: &HideStudio, cx| cx.hide());
         cx.set_menus([Menu::new("BTrack Studio").items([
+            MenuItem::action("О программе", AboutStudio),
+            MenuItem::separator(),
             MenuItem::action("Скрыть BTrack Studio", HideStudio),
             MenuItem::action("Полноэкранный режим", ToggleFullscreen),
             MenuItem::separator(),
@@ -571,7 +596,16 @@ fn main() {
                 }),
                 ..Default::default()
             },
-            move |window, cx| cx.new(|cx| Studio::new(root, pending_files, window, cx)),
+            move |window, cx| {
+                let studio = cx.new(|cx| Studio::new(root, pending_files, window, cx));
+                let weak = studio.downgrade();
+                cx.on_action(move |_: &QuitStudio, cx| {
+                    if weak.update(cx, |s, cx| s.can_quit(cx)).unwrap_or(true) {
+                        cx.quit();
+                    }
+                });
+                studio
+            },
         )
         .detach_and_log_err(cx);
         cx.activate(true)

@@ -86,7 +86,11 @@ impl Studio {
 
     pub(super) fn dialog_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) {
         let key = e.keystroke.key.as_str();
-        if key == "escape" && matches!(self.dialog, Some(Dialog::CopyWarning(_))) {
+        if key == "escape" && matches!(self.dialog, Some(Dialog::Upload(_))) {
+            self.close_upload();
+        } else if key == "escape" && matches!(self.dialog, Some(Dialog::Device)) {
+            self.close_device();
+        } else if key == "escape" && matches!(self.dialog, Some(Dialog::CopyWarning(_))) {
             self.close_copy_warning(cx);
         } else if key == "escape" && !matches!(self.dialog, Some(Dialog::Busy(..))) {
             self.dialog = None;
@@ -111,6 +115,13 @@ impl Studio {
         let title;
         let mut accent = HOT;
         match self.dialog.as_ref().unwrap() {
+            Dialog::Upload(upload) => {
+                (title, body, actions) = super::upload::dialog(upload, cx);
+            }
+            Dialog::Device => {
+                title = "Устройство BTrack";
+                (body, actions) = self.device_dialog(cx);
+            }
             Dialog::SongMenu(i, position) => return self.context_menu(*i, false, *position, cx),
             Dialog::PlaylistMenu(i, position) => return self.context_menu(*i, true, *position, cx),
             Dialog::PickPlaylist(i) => {
@@ -400,24 +411,7 @@ impl Studio {
                                 clock(elapsed as usize)
                             ))),
                     )
-                    .child(
-                        canvas(
-                            |_, _, _| {},
-                            move |b, _, w, _| {
-                                let width = f32::from(b.size.width);
-                                box_at(w, b, 0., 0., width, 6., LINE);
-                                let (x, len) = match pct {
-                                    Some(n) => (0., width * n as f32 / 100.),
-                                    None => {
-                                        (width * 0.38 * (1. - (elapsed * 4.).cos()), width * 0.24)
-                                    }
-                                };
-                                box_at(w, b, x, 0., len, 6., HOT);
-                            },
-                        )
-                        .h(px(6.))
-                        .w_full(),
-                    )
+                    .child(progress_bar(pct, elapsed))
                     .child(small(
                         "Обработка идёт на этом компьютере. Окно можно скрыть.",
                     ));
@@ -527,6 +521,9 @@ impl Studio {
             .child(
                 col()
                     .w(px(500.))
+                    .when(matches!(self.dialog, Some(Dialog::Device)), |d| {
+                        d.w(px(570.))
+                    })
                     .max_h(px(560.))
                     .p_6()
                     .gap_4()

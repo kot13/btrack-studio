@@ -1,0 +1,28 @@
+{
+  "hello": "BT17B/1",
+  "cluster_bytes": 4096,
+  "required_clusters": 84,
+  "items": [
+    {
+      "plan": "PLAN T d308f721ae482bca0604a46bda9a5974",
+      "new": "NEW T 0002",
+      "put": "PUT d308f721ae482bca0604a46bda9a5974 T 0002 280044 BB12D686 105 5DA97DC4",
+      "json": {"artist":"","channels":["L","R"],"id":"0002","repeat":false,"routes":[65,130],"title":"Песня 0001"},
+      "saved": "SAVED T 0002"
+    },
+    {
+      "plan": "PLAN T 95cf5fae0072eb244b8307ae8dc1a396",
+      "new": "NEW T 0003",
+      "put": "PUT 95cf5fae0072eb244b8307ae8dc1a396 T 0003 112 6B3F6796 105 E9F423ED",
+      "json": {"artist":"","channels":["L","R"],"id":"0003","repeat":false,"routes":[65,130],"title":"Песня 0002"},
+      "saved": "SAVED T 0003"
+    },
+    {
+      "plan": "PLAN P 1ee986210036c7a5dadd6eb1deeab117",
+      "new": "NEW P 0001",
+      "put": "PUT 1ee986210036c7a5dadd6eb1deeab117 P 0001 0 00000000 62 A6BA50F3",
+      "json": {"auto":true,"title":"Сет","tracks":["0002","0003","0002"]},
+      "saved": "SAVED P 0001"
+    }
+  ]
+}

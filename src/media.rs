@@ -82,6 +82,7 @@ impl Audio {
             peaks: peaks.map(Arc::new),
         }
     }
+    #[cfg(test)]
     pub fn load(root: &Path, song: &Song) -> Result<Self> {
         Self::load_with_progress(root, song, &Progress::default())
     }
